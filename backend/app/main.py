@@ -114,25 +114,33 @@ async def create_campaign(data: CampaignCreate):
     })
     cid = created_campaign["id"]
 
-    geo_stream = await keitaro.create_stream({
-        "campaign_id": cid,
-        "name": f"Geo {country}",
-        "type": "regular",
-        "position": 1,
-        "schema": "redirect",
-        "action_type": "http",
-        "action_payload": "https://google.com",
-        "filters": [{"name": "country", "mode": "accept", "payload": [country]}],
-    })
+    try:
+        geo_stream = await keitaro.create_stream({
+            "campaign_id": cid,
+            "name": f"Geo {country}",
+            "type": "regular",
+            "position": 1,
+            "schema": "redirect",
+            "action_type": "http",
+            "action_payload": "https://google.com",
+            "filters": [{"name": "country", "mode": "accept", "payload": [country]}],
+        })
 
-    offer_stream = await keitaro.create_stream({
-        "campaign_id": cid,
-        "name": "Offers",
-        "type": "default",
-        "position": 2,
-        "schema": "landings",
-        "offers": [{"offer_id": data.offer_id, "share": 100, "state": "active"}],
-    })
+        offer_stream = await keitaro.create_stream({
+            "campaign_id": cid,
+            "name": "Offers",
+            "type": "default",
+            "position": 2,
+            "schema": "landings",
+            "offers": [{"offer_id": data.offer_id, "share": 100, "state": "active"}],
+        })
+    except Exception:
+        # Компенсирующий откат: удаляем пустую кампанию в КТ, если один из потоков не создался
+        try:
+            await keitaro.delete_campaign(cid)
+        except Exception:
+            pass
+        raise
 
     return {
         "campaign": created_campaign,
